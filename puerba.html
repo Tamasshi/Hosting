@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Confirmación de Asistencia</title>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/emailjs-com@3/dist/email.min.js"></script>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background-color: #f4f4f4;
+      padding: 30px;
+    }
+    .container {
+      max-width: 550px;
+      margin: auto;
+      background: #fff;
+      padding: 30px;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    h2 {
+      text-align: center;
+      color: #333;
+    }
+    label {
+      display: block;
+      margin-top: 15px;
+      font-weight: bold;
+    }
+    input, select, button {
+      width: 100%;
+      padding: 10px;
+      margin-top: 5px;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+      font-size: 1em;
+    }
+    button {
+      background-color: #007bff;
+      color: white;
+      margin-top: 20px;
+      border: none;
+      cursor: pointer;
+      transition: background 0.3s ease;
+    }
+    button:hover {
+      background-color: #0056b3;
+    }
+    #qrcode {
+      margin-top: 30px;
+      text-align: center;
+    }
+    #datos-preview {
+      white-space: pre-line;
+      margin-top: 20px;
+      font-size: 0.95em;
+      background-color: #eef;
+      padding: 10px;
+      border-radius: 5px;
+    }
+    #descargarQR {
+      display: none;
+      margin-top: 10px;
+      background-color: #28a745;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Confirmación de Asistencia</h2>
+    <form id="formulario">
+      <label for="nombre">Nombre completo</label>
+      <input type="text" id="nombre" name="nombre" required />
+
+      <label for="email">Correo electrónico</label>
+      <input type="email" id="email" name="email" required />
+
+      <label for="telefono">Teléfono</label>
+      <input type="tel" id="telefono" name="telefono" />
+
+      <label for="asistencia">¿Asistirás al evento?</label>
+      <select id="asistencia" name="asistencia" required>
+        <option value="Sí">Sí</option>
+        <option value="No">No</option>
+        <option value="Tal vez">Tal vez</option>
+      </select>
+
+      <button type="submit">Generar QR</button>
+    </form>
+
+    <div id="datos-preview"></div>
+    <div id="qrcode"></div>
+    <button id="descargarQR">Descargar QR</button>
+  </div>
+
+  <script>
+    // Configura tus claves aquí 👇
+    const EMAILJS_USER_ID = 'xt-aCIysh2c2xiP_l';
+    const EMAILJS_SERVICE_ID = 'rodriguezandresfelipe.m';
+    const EMAILJS_TEMPLATE_ID = 'template_fmxw5b3';
+    const GOOGLE_SHEET_WEBAPP_URL = '1Kbt2UsyG8LvDdn9j1P6O6ANH7F-HPIchLGmvCTTFrmQjPGhyxHIRXuC1';
+
+    emailjs.init(EMAILJS_USER_ID);
+
+    document.getElementById('formulario').addEventListener('submit', function(e) {
+      e.preventDefault();
+
+      const nombre = document.getElementById('nombre').value.trim();
+      const email = document.getElementById('email').value.trim();
+      const telefono = document.getElementById('telefono').value.trim();
+      const asistencia = document.getElementById('asistencia').value;
+
+      const datos = `Nombre: ${nombre}\nEmail: ${email}\nTeléfono: ${telefono}\nAsistencia: ${asistencia}`;
+      document.getElementById('datos-preview').textContent = "Datos ingresados:\n" + datos;
+
+      // Generar QR con canvas dinámico
+      const qrDiv = document.getElementById('qrcode');
+      qrDiv.innerHTML = ''; // Limpiar contenido anterior
+
+      const canvas = document.createElement('canvas');
+      qrDiv.appendChild(canvas);
+
+      QRCode.toCanvas(canvas, datos, { width: 200 }, function(error) {
+        if (error) {
+          console.error('Error generando el QR:', error);
+          alert('Error generando el código QR.');
+          return;
+        }
+        // Mostrar botón para descargar el QR
+        const downloadBtn = document.getElementById('descargarQR');
+        downloadBtn.style.display = 'block';
+        downloadBtn.onclick = () => {
+          const enlace = document.createElement('a');
+          enlace.download = `QR_${nombre.replace(/\s/g, '_')}.png`;
+          enlace.href = canvas.toDataURL("image/png");
+          enlace.click();
+        };
+      });
+
+      // Enviar correo con EmailJS
+      emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
+        nombre,
+        email,
+        telefono,
+        asistencia
+      }).then(response => {
+        console.log('Correo enviado ✅', response.status, response.text);
+      }).catch(error => {
+        console.error('Error enviando correo ❌', error);
+      });
+
+      // Guardar en Google Sheets
+      fetch(GOOGLE_SHEET_WEBAPP_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ nombre, email, telefono, asistencia })
+      }).then(() => {
+        console.log('Guardado en Google Sheets ✅');
+      }).catch(err => {
+        console.error('Error guardando en Sheets ❌', err);
+      });
+    });
+  </script>
+</body>
+</html>
+
